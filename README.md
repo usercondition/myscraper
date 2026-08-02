@@ -1,8 +1,8 @@
 # myscraper
 
-A small, configurable web scraper. Point it at a YAML (or JSON) config with CSS selectors and it fetches pages, extracts fields, optionally follows pagination links, and writes JSON / JSONL / CSV.
+Personal lead radar + small web scraper.
 
-Built to be polite by default: configurable delay between requests and `robots.txt` respect.
+Right now the useful path is **Reddit lead scouting** for resin 3D printing and CAD / commission work. There is also a generic CSS-selector scraper for sites that allow it.
 
 ## Install
 
@@ -12,74 +12,59 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-Or with requirements:
+## Lead scout (resin + CAD)
+
+Reddit blocks anonymous JSON from many networks. Create a free app at
+[reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) (type **script**), then:
 
 ```bash
-pip install -r requirements.txt
-pip install -e .
+export REDDIT_CLIENT_ID="your_client_id"
+export REDDIT_CLIENT_SECRET="your_client_secret"
+# optional override:
+# export REDDIT_USER_AGENT="myscraper-leads/0.1 by u/YOURNAME"
+
+myscraper leads -c examples/resin_cad_leads.yaml
+python3 -m myscraper leads -c examples/resin_cad_leads.yaml --top 15
 ```
 
-## Quick start
+This searches configured subreddits for hire/commission-style posts, scores them for niche + buying intent, filters show-and-tell noise, and writes `output/resin_cad_leads.json`.
 
-```bash
-myscraper -c examples/quotes.yaml
-# or
-python -m myscraper -c examples/quotes.yaml -o output/quotes.csv
-```
+### Why this niche fits
 
-This scrapes [quotes.toscrape.com](https://quotes.toscrape.com/) (a public practice site) and writes results under `output/`.
-
-## Config format
-
-```yaml
-name: my-job
-start_urls:
-  - https://example.com/list
-item_selector: "article.card"   # optional; omit to scrape the whole page once
-fields:
-  - name: title
-    selector: "h2"
-  - name: url
-    selector: "a"
-    attr: href
-    absolute_url: true
-  - name: tags
-    selector: ".tag"
-    many: true
-follow_links: "a.next"          # optional pagination / crawl selector
-max_pages: 10
-delay_seconds: 1.0
-respect_robots: true
-user_agent: "myscraper/0.1 (+https://github.com/usercondition/myscraper)"
-timeout_seconds: 20
-output: output/results.json     # .json | .jsonl | .csv
-```
-
-### Field options
-
-| Key | Meaning |
+| You offer | Where demand shows up |
 | --- | --- |
-| `name` | Output key |
-| `selector` | CSS selector relative to the item (or page) |
-| `attr` | HTML attribute to read (default: text content) |
-| `many` | Collect all matches into a list |
-| `absolute_url` | Resolve relative URLs against the page URL |
+| Resin printing | `r/3Dprintmything`, `r/resinprinting`, miniature / figurine commissions |
+| CAD / modeling | `r/cad`, `r/Fusion360`, prototype / enclosure / replacement-part requests |
+| Both | Custom parts, functional prints, “need an STL”, paid commissions |
 
-Each item also gets `_source_url` for the page it came from.
+Marketplaces (Facebook Marketplace, etc.) are usually a poor first target: login walls, anti-bot systems, and ToS friction. Reddit’s public search JSON is a better v1.
+
+### Tune your niche
+
+Edit `examples/resin_cad_leads.yaml`:
+
+- `subreddits` — communities to search
+- `queries` — Reddit search strings
+- `include_keywords` — resin/CAD relevance boosts
+- `intent_phrases` — hire / pay language
+- `exclude_keywords` — drop “my first print”, “for sale”, giveaways
+- `min_score` — raise to get fewer, sharper leads
+
+## Generic scraper
+
+```bash
+myscraper scrape -c examples/quotes.yaml
+# backward compatible:
+myscraper -c examples/quotes.yaml
+```
+
+See `examples/quotes.yaml` for the CSS-selector config format.
 
 ## CLI
 
 ```text
-myscraper -c CONFIG [-o OUTPUT] [-v] [--version]
-```
-
-## Library usage
-
-```python
-from myscraper.config import load_config
-from myscraper.scraper import run_scrape
-
-items = run_scrape(load_config("examples/quotes.yaml"))
+myscraper leads  -c CONFIG [-o OUTPUT] [--top N] [-v]
+myscraper scrape -c CONFIG [-o OUTPUT] [-v]
 ```
 
 ## Tests
@@ -90,6 +75,7 @@ pytest
 
 ## Notes
 
-- Only scrape sites you have permission to access, and follow their terms.
-- Keep `respect_robots: true` and a non-zero `delay_seconds` unless you have a good reason not to.
-- For JavaScript-heavy sites this scraper is not enough — you would need a browser automation layer.
+- Use a descriptive User-Agent and keep `delay_seconds` polite.
+- Prefer official APIs when you outgrow public Reddit JSON (OAuth app).
+- Only collect public posts you intend to reply to manually; don’t spam.
+- JavaScript-heavy marketplaces need a different approach than this tool.
