@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "myscraper"
+version = "0.1.0"
+description = "A configurable, polite web scraper with CSS selectors"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "beautifulsoup4>=4.12",
+  "httpx>=0.27",
+  "lxml>=5.0",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+myscraper = "myscraper.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["myscraper*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

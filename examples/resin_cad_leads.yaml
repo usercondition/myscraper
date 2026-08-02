@@ -1,0 +1,96 @@
+# Lead scout for resin 3D printing + CAD / commission work.
+#
+# Setup (recommended):
+#   1. Create a Reddit app at https://www.reddit.com/prefs/apps  (type: script)
+#   2. export REDDIT_CLIENT_ID=...
+#   3. export REDDIT_CLIENT_SECRET=...
+#   4. myscraper leads -c examples/resin_cad_leads.yaml
+#
+# Anonymous public JSON often returns HTTP 403 from cloud/datacenter IPs.
+name: resin-cad
+
+subreddits:
+  - 3Dprintmything          # people requesting prints
+  - 3Dprinting
+  - resinprinting
+  - cad
+  - Fusion360
+  - 3Dmodeling
+  - forhire
+  - commissions
+  - FunctionalPrint         # sometimes needs custom parts
+  - printery                # print-for-hire style requests
+
+queries:
+  # Hire / commission intent
+  - '"looking for" (print OR printed OR resin OR CAD OR model)'
+  - '"need someone" (3D OR CAD OR resin OR model)'
+  - '"willing to pay" (print OR CAD OR STL OR model)'
+  - "commission (resin OR 3D OR CAD OR miniature OR figurine)"
+  - '"can anyone" (print OR model OR design) (me OR this)'
+  - "custom (STL OR CAD OR resin) (need OR looking OR want)"
+  # Product-shaped requests
+  - "(prototype OR enclosure OR fixture OR replacement part) (print OR CAD)"
+  - "(miniature OR figurine OR bust) (print OR commission OR painted)"
+
+# Niche relevance — bump score when present
+include_keywords:
+  - resin
+  - sla
+  - msla
+  - cad
+  - stl
+  - step file
+  - fusion 360
+  - solidworks
+  - onshape
+  - 3d print
+  - 3d model
+  - miniature
+  - figurine
+  - prototype
+  - enclosure
+  - functional print
+  - custom part
+  - replacement part
+
+# Buying / hiring language
+intent_phrases:
+  - looking for
+  - need someone
+  - willing to pay
+  - pay for
+  - paid
+  - commission
+  - for hire
+  - hire
+  - quote
+  - can anyone make
+  - can someone print
+  - print this for me
+  - design this for me
+  - need a model
+  - need an stl
+  - custom design
+  - budget
+
+# Filter out show-and-tell / selling / freebie noise
+exclude_keywords:
+  - "[for sale]"
+  - for sale
+  - selling my
+  - my first print
+  - rate my
+  - free stl
+  - giveaway
+  - showcase
+  - just finished
+  - printed this
+
+time_filter: week
+sort: new
+limit_per_query: 25
+max_results: 40
+min_score: 1.5
+delay_seconds: 1.5
+output: output/resin_cad_leads.json
