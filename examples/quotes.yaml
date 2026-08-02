@@ -1,0 +1,22 @@
+# Scrape quotes from quotes.toscrape.com (a public practice site).
+name: quotes
+start_urls:
+  - https://quotes.toscrape.com/
+item_selector: "div.quote"
+fields:
+  - name: text
+    selector: "span.text"
+  - name: author
+    selector: "small.author"
+  - name: tags
+    selector: "div.tags a.tag"
+    many: true
+  - name: author_url
+    selector: "span a"
+    attr: href
+    absolute_url: true
+follow_links: "li.next a"
+max_pages: 3
+delay_seconds: 0.5
+respect_robots: true
+output: output/quotes.json
