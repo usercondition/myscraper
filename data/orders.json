@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ORD-1001",
+    "customer": "Acme Studio",
+    "status": "paid",
+    "paid_at": "2026-08-02T10:00:00+00:00",
+    "updated_at": "2026-08-02T10:00:00+00:00",
+    "deal_id": null,
+    "amount": 420.0,
+    "notes": "Sample paid order — replace with live export from your order tool"
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ops-audit": {
+      "command": "/absolute/path/to/myscraper/.venv/bin/ops-audit",
+      "args": ["--mcp"],
+      "env": {
+        "HUBSPOT_ACCESS_TOKEN": "pat-na1-xxxxxxxx"
+      }
+    }
+  }
+}
