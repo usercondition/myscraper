@@ -1,0 +1,34 @@
+# Ops follow-up audit — tune SLAs to match how you work
+max_exceptions: 10
+
+sla:
+  unanswered_hours: 24
+  quote_overdue_hours: 48
+  paid_idle_hours: 24
+
+hubspot:
+  access_token_env: HUBSPOT_ACCESS_TOKEN
+  portal_base_url: https://app.hubspot.com
+  # Stage label substrings (case-insensitive) that mean "waiting on a quote"
+  quote_stage_labels:
+    - quote
+    - proposal
+    - estimate
+  skip_stage_labels:
+    - closed won
+    - closed lost
+    - lost
+
+orders:
+  # Start with a JSON file; later point this at your Perplexity order tool API
+  source: json
+  path: data/orders.json
+  paid_statuses:
+    - paid
+    - payment_received
+    - processing
+  idle_statuses:
+    - paid
+    - payment_received
+    - pending
+    - processing
