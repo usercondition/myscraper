@@ -40,6 +40,11 @@ class HubSpotClient:
         r.raise_for_status()
         return r.json()
 
+    def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        r = self._client.post(path, json=body)
+        r.raise_for_status()
+        return r.json()
+
     def stage_label_map(self) -> dict[str, str]:
         """Map dealstage internal id -> label across pipelines."""
         if self._stage_labels is not None:
@@ -56,6 +61,14 @@ class HubSpotClient:
         return labels
 
     def list_open_deals(self, limit: int = 100) -> list[Deal]:
+        """List deals, optionally filtered to the Print Orders pipeline."""
+        labels = self.stage_label_map()
+        pipeline_id = self.cfg.hubspot.pipeline_id
+        if pipeline_id:
+            return self._search_pipeline_deals(pipeline_id, labels, limit=limit)
+        return self._list_all_deals(labels, limit=limit)
+
+    def _list_all_deals(self, labels: dict[str, str], limit: int) -> list[Deal]:
         props = ",".join(self.cfg.hubspot.deal_properties)
         results: list[dict[str, Any]] = []
         after: str | None = None
@@ -71,12 +84,39 @@ class HubSpotClient:
             after = (page.get("paging") or {}).get("next", {}).get("after")
             if not after:
                 break
+        return [self._to_deal(row, labels) for row in results]
 
-        labels = self.stage_label_map()
-        deals: list[Deal] = []
-        for row in results:
-            deals.append(self._to_deal(row, labels))
-        return deals
+    def _search_pipeline_deals(
+        self, pipeline_id: str, labels: dict[str, str], limit: int
+    ) -> list[Deal]:
+        """Search deals in one pipeline (matches Print Ops HubSpotHost behavior)."""
+        results: list[dict[str, Any]] = []
+        after: str | None = None
+        while len(results) < limit:
+            body: dict[str, Any] = {
+                "filterGroups": [
+                    {
+                        "filters": [
+                            {
+                                "propertyName": "pipeline",
+                                "operator": "EQ",
+                                "value": pipeline_id,
+                            }
+                        ]
+                    }
+                ],
+                "properties": list(self.cfg.hubspot.deal_properties),
+                "sorts": [{"propertyName": "hs_lastmodifieddate", "direction": "DESCENDING"}],
+                "limit": min(100, limit - len(results)),
+            }
+            if after:
+                body["after"] = after
+            page = self._post("/crm/v3/objects/deals/search", body)
+            results.extend(page.get("results", []))
+            after = (page.get("paging") or {}).get("next", {}).get("after")
+            if not after:
+                break
+        return [self._to_deal(row, labels) for row in results]
 
     def _to_deal(self, row: dict[str, Any], labels: dict[str, str]) -> Deal:
         props = row.get("properties") or {}

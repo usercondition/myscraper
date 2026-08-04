@@ -1,32 +1,57 @@
-# Copy to config/ops_audit.yaml and adjust
+# Tuned for Print Operations (HubSpotHost) + HubSpot Print Orders pipeline
 max_exceptions: 10
 
 sla:
   unanswered_hours: 24
   quote_overdue_hours: 48
   paid_idle_hours: 24
+  intake_idle_hours: 12
 
 hubspot:
   access_token_env: HUBSPOT_ACCESS_TOKEN
   portal_base_url: https://app.hubspot.com
+  # Print Ops creates deals on the default / Print Orders pipeline
+  pipeline_id: default
   quote_stage_labels:
     - quote
     - proposal
     - estimate
+  paid_stage_labels:
+    - deposit received
+    - in production
+    - printing
+    - producing
+    - packing
+    - packaging
+    - ready to ship
+    - ready for ship
+    - awaiting shipment
   skip_stage_labels:
     - closed won
     - closed lost
     - lost
+    - shipped
+    - delivered
+    - complete
+    - completed
 
 orders:
+  # json | http | printops | none
+  # Use printops once PRINTOPS_ACCESS_CODE is set (same owner code as Print Ops)
   source: json
   path: data/orders.json
+  printops_base_url: https://hubspothost-production.up.railway.app
+  access_token_env: PRINTOPS_ACCESS_CODE
   paid_statuses:
     - paid
     - payment_received
     - processing
+    - deposit_received
   idle_statuses:
     - paid
     - payment_received
     - pending
     - processing
+    - deposit_received
+    - pending_review
+    - awaiting_client

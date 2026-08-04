@@ -91,9 +91,13 @@ def find_paid_idle(
     out: list[OpsException] = []
     paid = {s.lower() for s in cfg.orders.paid_statuses}
     idle = {s.lower() for s in cfg.orders.idle_statuses}
+    intake = {"pending_review", "awaiting_client"}
 
     for order in orders:
         if order.status not in idle:
+            continue
+        # Intake queue rows use a tighter SLA and a distinct kind
+        if order.status in intake:
             continue
         if order.status not in paid and order.paid_at is None:
             continue
@@ -128,6 +132,68 @@ def find_paid_idle(
     return out
 
 
+def find_paid_idle_deals(deals: list[Deal], cfg: AuditConfig, now: datetime) -> list[OpsException]:
+    """Print Ops paid stages sitting idle in HubSpot (Deposit Received, etc.)."""
+    out: list[OpsException] = []
+    for deal in deals:
+        if _should_skip_deal(deal, cfg):
+            continue
+        label = deal.stage_label or deal.stage
+        if not _label_matches(label, cfg.hubspot.paid_stage_labels):
+            continue
+        # Prefer activity; fall back to last modified / created
+        anchor = deal.last_activity or deal.last_modified or deal.created_at
+        age = _hours_since(anchor, now)
+        if age is None or age < cfg.sla.paid_idle_hours:
+            continue
+        out.append(
+            OpsException(
+                kind=ExceptionKind.PAID_IDLE,
+                title=deal.name,
+                reason=(
+                    f"Paid stage '{label}' idle ~{age:.0f}h "
+                    f"(SLA {cfg.sla.paid_idle_hours:g}h)"
+                ),
+                next_action="Advance fulfillment, attach CTB / costs, or ship / update HubSpot stage",
+                link=deal.url,
+                age_hours=age,
+                source_id=deal.id,
+            )
+        )
+    return out
+
+
+def find_intake_idle(orders: list[Order], cfg: AuditConfig, now: datetime) -> list[OpsException]:
+    """Print Ops order-link intakes stuck awaiting client or owner review."""
+    out: list[OpsException] = []
+    for order in orders:
+        if order.status not in {"pending_review", "awaiting_client"}:
+            continue
+        anchor = order.updated_at or order.paid_at
+        age = _hours_since(anchor, now)
+        if age is None or age < cfg.sla.intake_idle_hours:
+            continue
+        if order.status == "pending_review":
+            next_action = "Open Review queue, verify payment, create the HubSpot Print Order"
+        else:
+            next_action = "Nudge the buyer to finish the client order link, or expire and resend"
+        out.append(
+            OpsException(
+                kind=ExceptionKind.INTAKE_IDLE,
+                title=f"{order.customer} — intake {order.id}",
+                reason=(
+                    f"Intake status '{order.status}' idle ~{age:.0f}h "
+                    f"(SLA {cfg.sla.intake_idle_hours:g}h)"
+                ),
+                next_action=next_action,
+                link=order.url,
+                age_hours=age,
+                source_id=order.id,
+            )
+        )
+    return out
+
+
 def run_audit(
     deals: list[Deal],
     orders: list[Order],
@@ -135,10 +201,33 @@ def run_audit(
     now: datetime | None = None,
 ) -> list[OpsException]:
     now = now or datetime.now(timezone.utc)
+    deal_paid = find_paid_idle_deals(deals, cfg, now)
+    order_paid = find_paid_idle(orders, deals, cfg, now)
+    # Prefer deal-based paid idle when the same HubSpot deal id appears in both
+    deal_paid_ids = {e.source_id for e in deal_paid}
+    order_paid = [
+        e
+        for e in order_paid
+        if not (
+            # order.deal_id may be encoded in notes/url; also skip identical source ids
+            e.source_id in deal_paid_ids
+        )
+    ]
+    # Drop order exceptions whose linked deal already flagged
+    filtered_order_paid: list[OpsException] = []
+    orders_by_id = {o.id: o for o in orders}
+    for exc in order_paid:
+        order = orders_by_id.get(exc.source_id or "")
+        if order and order.deal_id and order.deal_id in deal_paid_ids:
+            continue
+        filtered_order_paid.append(exc)
+
     exceptions = [
         *find_unanswered(deals, cfg, now),
         *find_quote_overdue(deals, cfg, now),
-        *find_paid_idle(orders, deals, cfg, now),
+        *deal_paid,
+        *filtered_order_paid,
+        *find_intake_idle(orders, cfg, now),
     ]
     # Worst first
     exceptions.sort(key=lambda e: e.age_hours or 0, reverse=True)

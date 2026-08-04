@@ -4,22 +4,58 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ops_audit.config import AuditConfig
+import httpx
+
+from ops_audit.config import AuditConfig, orders_access_token
 from ops_audit.models import Order, parse_hs_datetime
 
 
 def load_orders(cfg: AuditConfig) -> list[Order]:
-    if cfg.orders.source == "none":
+    source = (cfg.orders.source or "json").lower()
+    if source == "none":
         return []
-    if cfg.orders.source != "json":
-        raise ValueError(f"Unsupported orders source: {cfg.orders.source}")
-    path = Path(cfg.orders.path)
+    if source == "json":
+        return _load_json_file(cfg.orders.path)
+    if source == "http":
+        return _load_http(cfg)
+    if source == "printops":
+        from ops_audit.printops import load_printops_orders
+
+        return load_printops_orders(cfg)
+    raise ValueError(f"Unsupported orders source: {cfg.orders.source}")
+
+
+def _load_json_file(path_str: str) -> list[Order]:
+    path = Path(path_str)
     if not path.exists():
         return []
     with path.open() as f:
         data = json.load(f)
-    rows = data if isinstance(data, list) else data.get("orders", [])
-    return [_to_order(row) for row in rows]
+    return rows_to_orders(data)
+
+
+def _load_http(cfg: AuditConfig) -> list[Order]:
+    url = (cfg.orders.url or "").strip()
+    if not url:
+        raise ValueError("orders.source=http requires orders.url")
+    headers: dict[str, str] = {"Accept": "application/json"}
+    token = orders_access_token(cfg)
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    with httpx.Client(timeout=30.0) as client:
+        r = client.get(url, headers=headers)
+        r.raise_for_status()
+        return rows_to_orders(r.json())
+
+
+def rows_to_orders(data: Any) -> list[Order]:
+    if isinstance(data, list):
+        rows = data
+    elif isinstance(data, dict):
+        rows = data.get("orders") or data.get("links") or data.get("results") or []
+    else:
+        rows = []
+    return [_to_order(row) for row in rows if isinstance(row, dict)]
 
 
 def _to_order(row: dict[str, Any]) -> Order:

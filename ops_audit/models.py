@@ -32,6 +32,7 @@ class ExceptionKind(str, Enum):
     UNANSWERED = "unanswered"
     QUOTE_OVERDUE = "quote_overdue"
     PAID_IDLE = "paid_idle"
+    INTAKE_IDLE = "intake_idle"
 
 
 @dataclass

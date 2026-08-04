@@ -1,10 +1,11 @@
 # Ops Follow-up Audit
 
-Read-only second set of eyes for HubSpot + orders. Flags exceptions only:
+Read-only second set of eyes for **HubSpot + Print Operations** (the Perplexity / Railway order command center). Flags exceptions only:
 
 1. **Unanswered** — inbound email with no newer reply (default SLA: 24h)
 2. **Quote overdue** — deal stage looks like quote/proposal and is idle (default: 48h)
-3. **Paid idle** — paid/processing order with no movement (default: 24h)
+3. **Paid idle** — Print Ops paid stages (`Deposit Received`, in production, packing, …) with no movement (default: 24h)
+4. **Intake idle** — Print Ops order-link stuck in `awaiting_client` / `pending_review` (default: 12h)
 
 Messaging (Discord/Telegram/Slack) is intentionally deferred. For now the agent prints a digest and exposes MCP tools Cursor can call.
 
@@ -16,20 +17,46 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 
 cp .env.example .env
-# put your HubSpot Private App token in .env
+# HUBSPOT_ACCESS_TOKEN=...
+# PRINTOPS_ACCESS_CODE=...   # same owner code as Print Ops
 
-cp config/ops_audit.example.yaml config/ops_audit.yaml   # if you want a local copy
-cp data/orders.sample.json data/orders.json              # optional sample orders
+cp config/ops_audit.example.yaml config/ops_audit.yaml
 
-# Offline check (orders only)
+# Offline check (sample JSON orders only)
 ops-audit --skip-hubspot
 
-# Live HubSpot + orders
+# Live HubSpot Print Orders pipeline (+ optional Print Ops intake queue)
 ops-audit
 
 # JSON for piping / agents
 ops-audit --json
 ```
+
+## How this links to Print Operations
+
+Your Perplexity-built app ([Print Operations](https://hubspothost-production.up.railway.app/#/)) already:
+
+- Captures paid Marketplace orders via **Order links** / conversation intake
+- Creates HubSpot Contacts + Deals in the **Print Orders** pipeline at **Deposit Received**
+- Tracks CTB plates, supplies, and performance
+
+This agent does **not** replace that UI. It is the exception radar on top:
+
+| Source | What we check |
+|---|---|
+| HubSpot deals in `pipeline_id: default` | Unanswered email, quote idle, paid-stage idle |
+| Print Ops `GET /api/order-links` | Intakes idle in review / awaiting client |
+
+Set in `.env` / config:
+
+```yaml
+orders:
+  source: printops   # or json / http / none
+  printops_base_url: https://hubspothost-production.up.railway.app
+  access_token_env: PRINTOPS_ACCESS_CODE
+```
+
+Tune `hubspot.paid_stage_labels` to match your real stage names.
 
 ## HubSpot setup (read-only)
 
@@ -38,62 +65,30 @@ ops-audit --json
    - `crm.objects.deals.read`
    - `crm.schemas.deals.read` (pipelines/stage labels)
 3. Copy the access token into `.env` as `HUBSPOT_ACCESS_TOKEN`
-4. Tune `quote_stage_labels` in `config/ops_audit.yaml` to match your pipeline stage names
-
-## Orders (for now)
-
-Until your Perplexity order-capture tool has an API, drop a JSON array at `data/orders.json`:
-
-```json
-[
-  {
-    "id": "ORD-1001",
-    "customer": "Acme Studio",
-    "status": "paid",
-    "paid_at": "2026-08-02T10:00:00+00:00",
-    "updated_at": "2026-08-02T10:00:00+00:00",
-    "deal_id": null,
-    "amount": 420.0
-  }
-]
-```
-
-Later: swap `orders.source` for an HTTP client pointing at that tool (same `Order` shape).
+4. Confirm `pipeline_id` / stage label lists in `config/ops_audit.yaml`
 
 ## Cursor MCP (agent tools)
-
-Run as an MCP server:
 
 ```bash
 ops-audit --mcp
 ```
 
-Or in Cursor MCP config (stdio example):
-
-```json
-{
-  "mcpServers": {
-    "ops-audit": {
-      "command": "ops-audit",
-      "args": ["--mcp"],
-      "env": {
-        "HUBSPOT_ACCESS_TOKEN": "pat-..."
-      }
-    }
-  }
-}
-```
-
-Tools:
+See `examples/cursor-mcp.json`. Tools:
 
 - `run_ops_audit_tool` — run the audit, return digest + structured exceptions
 - `get_audit_config` — show SLAs / heuristics (no secrets)
 
-### Suggested Automation prompt (messaging later)
+### Suggested Automation prompt
 
 > Run `run_ops_audit_tool`. Summarize only exceptions. If all clear, say so. Do not message customers. Do not change HubSpot. Output the digest text.
 
-When you add Discord/Telegram, keep this agent as-is and add a notify MCP that posts the digest string.
+### Trigger from Print Ops menu
+
+This cloud agent **cannot push** to `usercondition/HubSpotHost` (no write permission). Use the drop-in guide:
+
+→ [`examples/printops-followups.md`](examples/printops-followups.md)
+
+That adds a **Follow-ups** nav item which POSTs your Cursor Automation webhook from the Railway app (secrets stay server-side).
 
 ## Tests
 
@@ -104,8 +99,9 @@ pytest -q
 ## Layout
 
 ```
-ops_audit/          # audit engine, HubSpot client, MCP, CLI
+ops_audit/          # audit engine, HubSpot + Print Ops clients, MCP, CLI
 config/             # YAML SLAs + stage heuristics
 data/               # orders JSON (sample + live)
+examples/           # MCP config + Print Ops Follow-ups integration guide
 tests/
 ```
