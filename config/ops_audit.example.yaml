@@ -1,0 +1,60 @@
+# Ops follow-up audit — tuned for Print Operations + HubSpot
+max_exceptions: 10
+
+sla:
+  unanswered_hours: 24
+  quote_overdue_hours: 48
+  paid_idle_hours: 24
+  intake_idle_hours: 12
+
+hubspot:
+  access_token_env: HUBSPOT_ACCESS_TOKEN
+  portal_base_url: https://app.hubspot.com
+  # Print Operations writes paid orders into this HubSpot pipeline id
+  pipeline_id: default
+  quote_stage_labels:
+    - quote
+    - proposal
+    - estimate
+  # Stages that mean "paid / in fulfillment" (case-insensitive substrings)
+  paid_stage_labels:
+    - deposit received
+    - in production
+    - printing
+    - producing
+    - packing
+    - packaging
+    - ready to ship
+    - ready for ship
+    - awaiting shipment
+  skip_stage_labels:
+    - closed won
+    - closed lost
+    - lost
+    - shipped
+    - delivered
+    - complete
+    - completed
+
+orders:
+  # json      — local fixture file
+  # printops  — live Print Ops order-link queue (owner access code required)
+  # http      — any JSON array / {orders:[...]} endpoint
+  # none      — HubSpot paid-stage checks only
+  source: printops
+  path: data/orders.json
+  printops_base_url: https://hubspothost-production.up.railway.app
+  access_token_env: PRINTOPS_ACCESS_CODE
+  paid_statuses:
+    - paid
+    - payment_received
+    - processing
+    - deposit_received
+  idle_statuses:
+    - paid
+    - payment_received
+    - pending
+    - processing
+    - deposit_received
+    - pending_review
+    - awaiting_client

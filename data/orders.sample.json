@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ORD-1001",
+    "customer": "Acme Studio",
+    "status": "paid",
+    "paid_at": "2026-08-02T10:00:00+00:00",
+    "updated_at": "2026-08-02T10:00:00+00:00",
+    "deal_id": null,
+    "amount": 420.0,
+    "url": null,
+    "notes": "Payment received — waiting on fulfillment"
+  },
+  {
+    "id": "ORD-1002",
+    "customer": "Fresh order",
+    "status": "paid",
+    "paid_at": "2026-08-04T06:00:00+00:00",
+    "updated_at": "2026-08-04T06:00:00+00:00",
+    "amount": 90.0,
+    "notes": "Too recent — should not flag under 24h SLA"
+  },
+  {
+    "id": "ORD-1003",
+    "customer": "Idle pending",
+    "status": "processing",
+    "paid_at": "2026-08-01T12:00:00+00:00",
+    "updated_at": "2026-08-01T15:00:00+00:00",
+    "amount": 150.0
+  }
+]
